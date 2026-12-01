@@ -3,7 +3,10 @@ const chirpsContainer = document.querySelector('.chirps')
 const button = document.querySelector('.load-data')
 const loader = document.querySelector('.loader')
 const form = document.querySelector('#chirp-form');
+const textArea = document.querySelector('textarea');
+const sentimentTag = document.querySelector('.sentiment_label');
 const submitButton = form.querySelector('button');
+const sentimentPercentage = form.querySelector('.sentiment_percentage')
 
 async function fetchChirps() {
     try {
@@ -35,13 +38,16 @@ async function likeChirp(id, btn) {
 }
 
 function renderCard (chirp) {
-    const {author_name, content, likes, id} = chirp;
+    const {author_name, content, likes, id, sentiment} = chirp;
     const div = document.createElement('div');
     div.classList.add('chirp')
     div.innerHTML = `
             <h3>${author_name}</h3>
             <p>${content}</p>
-            <button data-id="${id}" class="like-btn">❤️ ${likes}</button>
+            <div>
+                <button data-id="${id}" class="like-btn">❤️ ${likes}</button>
+                <span>${sentiment ? sentiment : ''}</span>
+            </div>
     `
     return div;
 }
@@ -55,6 +61,10 @@ function renderChirps (chirps) {
             likeChirp(btn.dataset.id, btn);
         });
     })
+}
+
+function onBlur(event) {
+    classifyChirp(event.target.value, 'FED28-DEC1-86D3FB')
 }
 
 
@@ -74,7 +84,29 @@ function handleClick() {
 function handleSubmit() {
     loading(true);
     form.reset();
+    sentimentTag.textContent = ''
+    sentimentTag.style.display = 'none'
     fetchChirps();
+}
+
+function handelSentiment(sentiment) {
+    sentimentTag.value = `${sentiment.sentiment}`
+    sentimentPercentage.textContent = `${sentiment.confidence * 100}%`
+    submitButton.disabled = false
+}
+
+async function classifyChirp(content, classCode) {
+  const response = await fetch("https://hyperchirp.vercel.app/api/sentiment", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Class-Code": classCode
+    },
+    body: JSON.stringify({ content })
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "HTTP " + response.status);
+  handelSentiment(result);
 }
 
 async function postChirp(payload) {
@@ -100,14 +132,17 @@ async function postChirp(payload) {
 form.addEventListener('submit', event => {
     event.preventDefault();
     const formData = new FormData(form);
+    
     const payload = {
         author_name: formData.get('author_name'),
         content: formData.get('content'),
         tag: formData.get('tag') || undefined,
         is_anonymous: formData.has('is_anonymous'),
+        sentiment: formData.get('sentiment'),
     }
     loading(true);
     postChirp(payload);
 })
 button.addEventListener('click', handleClick);
+textArea.addEventListener('blur', onBlur);
 
